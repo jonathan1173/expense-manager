@@ -5,7 +5,7 @@ Aplicación móvil Expo para registrar gastos, ingresos y transferencias entre c
 ## Inicio
 
 Desde esta carpeta, instala las dependencias con `npm install` y ejecuta `npm start`. Abre el proyecto en Expo Go o en una compilación de desarrollo compatible con el SDK del proyecto.
-
+a
 ## Uso
 
 - El nombre de la cuenta abre el selector de cuentas. Total agrupa los saldos por moneda.
