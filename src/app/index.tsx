@@ -2,16 +2,18 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Alert,ScrollView,Switch,View,useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSQLiteContext} from 'expo-sqlite';
-import {Account,Kind,Movement,MovementInput,balance,localDate,money,readData,saveMovement} from '../data/database';
+import {router,useFocusEffect} from 'expo-router';
+import {Account,Kind,Movement,balance,localDate,money,readData} from '../data/database';
 import {Period,periods,periodLabel,rangeFor,shiftDate,validDate} from '../data/periods';
 import {Action,Donut,Glyph,Label,Sheet,TextAction,colors,ui} from '../components/UI';
-import {Field,MovementForm} from '../components/MovementForm';
-import {AccountForm,CategoryBadge,CategoryForm} from '../components/Management';
+import {Field} from '../components/MovementForm';
+import {AccountForm,CategoryBadge} from '../components/Management';
 import {OutlineIcon} from '../components/OutlineIcon';
+import {AppDrawer} from '../components/AppNavigation';
 
-type Panel = 'accounts'|'menu'|'form'|'history'|'date'|'accountForm'|'categoryForm'|null;
+type Panel = 'accounts'|'history'|'date'|'accountForm'|null;
 type Data = Awaited<ReturnType<typeof readData>>;
-const empty:Data={accounts:[],categories:[],movements:[],hideBalance:false,selectedAccount:1};
+const empty:Data={accounts:[],categories:[],movements:[],hideBalance:false,selectedAccount:1,profileName:'Mi perfil'};
 
 export default function Home() {
   const db=useSQLiteContext(), {width}=useWindowDimensions(), insets=useSafeAreaInsets();
@@ -28,20 +30,20 @@ export default function Home() {
   const [endDraft,setEndDraft]=useState(localDate());
   const [dateError,setDateError]=useState('');
   const [panel,setPanel]=useState<Panel>(null);
-  const [formKind,setFormKind]=useState<Kind>('expense');
-  const [editing,setEditing]=useState<Movement|undefined>();
+  const [drawer,setDrawer]=useState(false);
   const [editAccount,setEditAccount]=useState<Account|undefined>();
   const [historyCategory,setHistoryCategory]=useState<number|null>(null);
   const [historyRange,setHistoryRange]=useState(false);
   const [historyKind,setHistoryKind]=useState<Kind|null>(null);
   const refresh=useCallback(async()=>{
-    try {setData(await readData(db));setLoadError('');}
+    try {const next=await readData(db);setData(next);setAccountId(next.selectedAccount);setLoadError('');}
     catch {setLoadError('No se pudieron leer los datos locales.');}
   },[db]);
   useEffect(()=>{let active=true;void (async()=>{
     try {const initial=await readData(db);if(active){setData(initial);setAccountId(initial.selectedAccount);}}
     catch {if(active)setLoadError('No se pudieron leer los datos locales.');}
   })();return ()=>{active=false;};},[db]);
+  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
   const selected=data.accounts.find(a=>a.id===accountId);
   const [start,end]=rangeFor(date,period,custom);
   const inAccount=useCallback((m:Movement)=>accountId===null || m.account_id===accountId || (m.kind==='transfer' && m.incoming_id===accountId),[accountId]);
@@ -57,7 +59,10 @@ export default function Home() {
   const shownBalance=selected?money(balance(selected,data.movements),selected.currency):money(nioTotal);
   const chartSize=Math.min((width-32)*.67,340);
   function openAccounts() {setDraftAccount(accountId);setDraftHide(data.hideBalance);setPanel('accounts');}
-  function openForm(k:Kind, m?:Movement) {setFormKind(k);setEditing(m);setPanel('form');}
+  function openForm(k:Kind, m?:Movement) {
+    setPanel(null);
+    router.push({pathname:'/transaction',params:{kind:k,...(m?{id:String(m.id)}:{})}});
+  }
   function openHistory(category:number|null=null, limited=false, k:Kind|null=null) {
     setHistoryCategory(category);setHistoryRange(limited);setHistoryKind(k);setPanel('history');
   }
@@ -72,7 +77,6 @@ export default function Home() {
       setAccountId(draftAccount);await refresh();setPanel(null);
     } catch {setLoadError('No se pudo guardar la preferencia.');}
   }
-  async function persist(m:MovementInput,id?:number) {await saveMovement(db,m,id);await refresh();}
   function remove(m:Movement) {
     Alert.alert('Eliminar movimiento','Esta acción elimina el registro de la base de datos.',[
       {text:'Cancelar',style:'cancel'},
@@ -97,7 +101,7 @@ export default function Home() {
     <ScrollView contentContainerStyle={{paddingBottom:24}} showsVerticalScrollIndicator={false}>
       <View style={{paddingHorizontal:18,paddingTop:4,paddingBottom:8}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-          <Action onPress={()=>setPanel('menu')} style={{padding:4}}><Glyph name="menu" size={19}/></Action>
+          <Action label="Abrir menú" onPress={()=>setDrawer(true)} style={{padding:4}}><Glyph name="menu" size={19}/></Action>
           <Action onPress={openAccounts} style={{flexDirection:'row',alignItems:'center',gap:6}}>
             <Glyph name="wallet" size={22}/><Label style={{fontSize:18,fontWeight:'700',color:'#fafbf5'}}>{selected?.name??(accountId===null?'Total':'Billetera')}</Label>
             <Glyph name="down" size={14}/>
@@ -170,21 +174,8 @@ export default function Home() {
       </Action>)}
       <View style={ui.buttonRow}><TextAction title="Cancelar" onPress={()=>setPanel(null)}/><TextAction title="Seleccionar" onPress={saveAccountSelection}/></View>
     </Sheet>}
-    {panel==='menu' && <Sheet visible title="Menú" onClose={()=>setPanel(null)}>
-      {[
-        ['Movimientos',()=>openHistory()],['Nuevo gasto',()=>openForm('expense')],
-        ['Nuevo ingreso',()=>openForm('income')],['Transferencia',()=>openForm('transfer')],
-        ['Nueva cuenta',()=>{setEditAccount(undefined);setPanel('accountForm');}],
-        ['Editar cuentas',openAccounts],['Nueva categoría',()=>setPanel('categoryForm')],
-      ].map(([title,fn])=><Action key={title as string} onPress={fn as ()=>void} style={{backgroundColor:colors.card,padding:14,borderRadius:9,marginBottom:7}}>
-        <Label>{title as string}</Label></Action>)}
-      {data.accounts.map(a=><Action key={a.id} onPress={()=>{setEditAccount(a);setPanel('accountForm');}} style={{padding:10}}>
-        <Label style={{color:colors.accent}}>Editar cuenta · {a.name}</Label></Action>)}
-    </Sheet>}
-    {panel==='form' && <MovementForm key={editing?.id??formKind} initial={editing} kind={formKind} accounts={data.accounts}
-      categories={data.categories} accountId={accountId} onClose={()=>setPanel(null)} onSave={persist}/>}
+    <AppDrawer visible={drawer} onClose={()=>setDrawer(false)} data={data}/>
     {panel==='accountForm' && <AccountForm db={db} initial={editAccount} movements={data.movements} onDone={refresh} onClose={()=>setPanel(null)}/>}
-    {panel==='categoryForm' && <CategoryForm db={db} onDone={refresh} onClose={()=>setPanel(null)}/>}
     {panel==='date' && <Sheet visible title={period==='Período'?'Elegir período':'Elegir fecha'} onClose={()=>setPanel(null)}>
       <Field label={period==='Período'?'Desde (AAAA-MM-DD)':'Fecha (AAAA-MM-DD)'} value={dateDraft} onChange={setDateDraft}/>
       {period==='Período' && <Field label="Hasta (AAAA-MM-DD)" value={endDraft} onChange={setEndDraft}/>}

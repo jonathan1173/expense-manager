@@ -8,10 +8,10 @@ export const colors = {
 export function Label({children, style}: {children:React.ReactNode; style?:any}) {
   return <Text style={[{color:colors.text,fontSize:16,fontWeight:'600'},style]}>{children}</Text>;
 }
-export function Action({children,onPress,style,disabled=false}: {
-  children:React.ReactNode; onPress:()=>void; style?:any; disabled?:boolean;
+export function Action({children,onPress,style,disabled=false,label}: {
+  children:React.ReactNode; onPress:()=>void; style?:any; disabled?:boolean;label?:string;
 }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}
     style={({pressed})=>[style,{opacity:disabled?0.45:pressed?0.7:1}]}>{children}</Pressable>;
 }
 export function Sheet({visible,title,onClose,children}: {

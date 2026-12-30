@@ -50,11 +50,16 @@ export async function migrate(db: SQLiteDatabase) {
     );
     CREATE INDEX IF NOT EXISTS movement_date ON movements(occurred);
     CREATE INDEX IF NOT EXISTS movement_account ON movements(account_id);
+    CREATE TABLE IF NOT EXISTS movement_photos (
+      movement_id INTEGER NOT NULL REFERENCES movements(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL, image_data TEXT NOT NULL,
+      PRIMARY KEY(movement_id,position)
+    );
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   const seeded = await db.getFirstAsync<{value: string}>("SELECT value FROM settings WHERE key = 'seeded'");
-  if (seeded) return;
-  await db.withExclusiveTransactionAsync(async tx => {
+  if (!seeded) await db.withTransactionAsync(async () => {
+    const tx=db;
     for (const [name, color] of [['Billetera','#bd713e'],['Banpro','#67a845'],['Lafice','#7354d4']]) {
       await tx.runAsync('INSERT INTO accounts(name,currency,opening,color) VALUES (?, ?, 0, ?)', name, 'NIO', color);
     }
@@ -64,6 +69,18 @@ export async function migrate(db: SQLiteDatabase) {
       }
     }
     await tx.runAsync("INSERT INTO settings(key,value) VALUES ('seeded','1')");
+  });
+  const updated=await db.getFirstAsync("SELECT value FROM settings WHERE key='categories_v2'");
+  if (!updated) await db.withTransactionAsync(async()=>{
+    const additions=[
+      ['Compras','expense','#67a845','shopping'],['Ocio','expense','#bc67ad','leisure'],
+      ['Ropa','expense','#ae18ed','clothing'],['Comunicación','expense','#f36e64','phone'],
+      ['Ahorro','income','#087eff','savings'],['Negocio','income','#f7862c','savings'],
+      ['Cobro','income','#bd713e','💵'],
+    ];
+    for(const [name,kind,color,icon] of additions)
+      await db.runAsync('INSERT INTO categories(name,kind,color,icon) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name=? AND kind=?)',name,kind,color,icon,name,kind);
+    await db.runAsync("INSERT INTO settings(key,value) VALUES ('categories_v2','1')");
   });
 }
 
@@ -77,7 +94,14 @@ export async function readData(db: SQLiteDatabase) {
   const preferences=new Map(settings.map(s=>[s.key,s.value]));
   const stored=preferences.get('selected_account');
   const selectedAccount=stored==='total'?null:accounts.find(a=>a.id===Number(stored??1))?.id??accounts[0]?.id??null;
-  return {accounts, categories, movements, hideBalance: preferences.get('hide_balance') === '1', selectedAccount};
+  return {accounts, categories, movements, hideBalance: preferences.get('hide_balance') === '1', selectedAccount,
+    profileName:preferences.get('profile_name')||'Mi perfil'};
+}
+export async function saveSettings(db:SQLiteDatabase,settings:Record<string,string>) {
+  await db.withTransactionAsync(async()=>{
+    for(const [key,value] of Object.entries(settings))
+      await db.runAsync('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',key,value);
+  });
 }
 
 export async function saveMovement(db: SQLiteDatabase, data: MovementInput, id?: number) {
@@ -87,10 +111,24 @@ export async function saveMovement(db: SQLiteDatabase, data: MovementInput, id?:
   if (id != null) {
     await db.runAsync(`UPDATE movements SET kind=?,account_id=?,incoming_id=?,category_id=?,occurred=?,
       account_amount=?,incoming_amount=?,default_amount=?,transaction_amount=?,transaction_currency=?,tags=?,comment=? WHERE id=?`, ...values, id);
+    return id;
   } else {
-    await db.runAsync(`INSERT INTO movements(kind,account_id,incoming_id,category_id,occurred,account_amount,
+    const result=await db.runAsync(`INSERT INTO movements(kind,account_id,incoming_id,category_id,occurred,account_amount,
       incoming_amount,default_amount,transaction_amount,transaction_currency,tags,comment) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, ...values);
+    return result.lastInsertRowId;
   }
+}
+export async function readPhotos(db:SQLiteDatabase,id:number) {
+  const rows=await db.getAllAsync<{image_data:string}>('SELECT image_data FROM movement_photos WHERE movement_id=? ORDER BY position',id);
+  return rows.map(r=>r.image_data);
+}
+export async function saveMovementWithPhotos(db:SQLiteDatabase,data:MovementInput,photos:string[],id?:number) {
+  await db.withTransactionAsync(async()=>{
+    const movementId=await saveMovement(db,data,id);
+    await db.runAsync('DELETE FROM movement_photos WHERE movement_id=?',movementId);
+    for(let i=0;i<photos.length;i++)
+      await db.runAsync('INSERT INTO movement_photos(movement_id,position,image_data) VALUES (?,?,?)',movementId,i,photos[i]);
+  });
 }
 
 export function balance(account: Account, movements: Movement[]) {
