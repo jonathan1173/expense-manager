@@ -1,12 +1,12 @@
 import React from 'react';
 import {Modal, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Menu,Wallet,ReceiptText,Pencil,ChevronLeft,ChevronRight,ChevronDown,Plus,X} from 'lucide-react-native';
+import Svg,{Circle,G} from 'react-native-svg';
+import {colors} from './Theme';
+export {colors} from './Theme';
 
-export const colors = {
-  bg:'#1c2005', header:'#294f42', card:'#32342c', text:'#f0efde',
-  muted:'#bdbfab', accent:'#49c29b', yellow:'#ffc329', line:'#55574b',
-};
-export function Label({children, style}: {children:React.ReactNode; style?:any}) {
-  return <Text style={[{color:colors.text,fontSize:16,fontWeight:'600'},style]}>{children}</Text>;
+export function Label({children, style,accessibilityRole}: {children:React.ReactNode; style?:any;accessibilityRole?:React.ComponentProps<typeof Text>['accessibilityRole']}) {
+  return <Text accessibilityRole={accessibilityRole} style={[{color:colors.text,fontSize:16,fontWeight:'600'},style]}>{children}</Text>;
 }
 export function Action({children,onPress,style,disabled=false,label}: {
   children:React.ReactNode; onPress:()=>void; style?:any; disabled?:boolean;label?:string;
@@ -22,7 +22,7 @@ export function Sheet({visible,title,onClose,children}: {
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Cerrar" />
       <View style={ui.sheet}>
         <View style={ui.sheetHead}><Label style={{fontSize:24,fontWeight:'700',flex:1}}>{title}</Label>
-          <Action onPress={onClose} style={{padding:8}}><Label style={{fontSize:24,color:colors.muted}}>×</Label></Action>
+          <Action label="Cerrar" onPress={onClose} style={{padding:8}}><X size={22} color={colors.muted}/></Action>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" style={{flexGrow:0}}>{children}</ScrollView>
       </View>
@@ -30,60 +30,42 @@ export function Sheet({visible,title,onClose,children}: {
   </Modal>;
 }
 export function Glyph({name,size=26,color=colors.text}: {name:'menu'|'wallet'|'receipt'|'edit'|'left'|'right'|'down'|'plus';size?:number;color?:string}) {
-  if (name==='menu') return <View style={{width:size,height:size,justifyContent:'center',gap:size*.16}}>
-    {[0,1,2].map(i=><View key={i} style={{height:2.5,backgroundColor:color,width:'100%'}} />)}
-  </View>;
-  if (name==='wallet') return <View style={{width:size,height:size,justifyContent:'flex-end'}}>
-    <View style={{position:'absolute',top:size*.12,left:size*.2,width:size*.59,height:size*.31,borderWidth:1.8,borderColor:color,borderRadius:3,transform:[{rotate:'-12deg'}]}} />
-    <View style={{height:size*.72,borderWidth:1.8,borderColor:color,borderRadius:3,justifyContent:'center',alignItems:'flex-end'}}>
-      <View style={{width:size*.38,height:size*.31,borderWidth:1.8,borderColor:color,borderRadius:3,alignItems:'center',justifyContent:'center'}}>
-        <View style={{width:3,height:3,borderRadius:2,backgroundColor:color}} />
-      </View>
-    </View>
-  </View>;
-  if (name==='receipt') return <View style={{width:size*.78,height:size,borderWidth:2,borderColor:color,borderRadius:3,justifyContent:'center',paddingHorizontal:3,gap:3}}>
-    {[0,1,2,3].map(i=><View key={i} style={{height:1.5,backgroundColor:color,width:i===3?'55%':'100%'}} />)}
-  </View>;
-  const glyph={edit:'✎',left:'‹',right:'›',down:'▾',plus:'＋'}[name];
-  return <Text style={{fontSize:size,color,lineHeight:size*1.12,fontWeight:name==='plus'?'400':'600',includeFontPadding:false}}>{glyph}</Text>;
+  const Icon={menu:Menu,wallet:Wallet,receipt:ReceiptText,edit:Pencil,left:ChevronLeft,right:ChevronRight,down:ChevronDown,plus:Plus}[name];
+  return <Icon size={size} color={color} strokeWidth={1.8}/>;
 }
-export const ui=StyleSheet.create({
+export const ui={
   overlay:{flex:1,backgroundColor:'rgba(0,0,0,0.57)',justifyContent:'center',padding:20},
-  sheet:{backgroundColor:colors.bg,borderRadius:14,padding:20,maxHeight:'90%',width:'100%',maxWidth:500,alignSelf:'center'},
+  get sheet(){return {backgroundColor:colors.bg,borderRadius:18,padding:20,maxHeight:'90%' as const,width:'100%' as const,maxWidth:500,alignSelf:'center' as const};},
   sheetHead:{flexDirection:'row',alignItems:'center',marginBottom:12},
   buttonRow:{flexDirection:'row',justifyContent:'flex-end',gap:12,marginTop:18,marginBottom:4},
   textButton:{paddingVertical:10,paddingHorizontal:8},
-  field:{backgroundColor:colors.card,borderRadius:9,color:colors.text,paddingHorizontal:12,paddingVertical:10,fontSize:16,marginTop:5,marginBottom:10},
+  get field(){return {backgroundColor:colors.card,borderRadius:12,color:colors.text,paddingHorizontal:12,paddingVertical:10,fontSize:16,marginTop:5,marginBottom:10};},
   row:{flexDirection:'row',alignItems:'center'},
-});
+} as const;
 export function TextAction({title,onPress}: {title:string;onPress:()=>void}) {
   return <Action onPress={onPress} style={ui.textButton}><Label style={{color:colors.accent,fontWeight:'700'}}>{title.toUpperCase()}</Label></Action>;
 }
 
 export type Slice = {color:string;amount:number};
 export function Donut({size,slices,center}: {size:number;slices:Slice[];center:string}) {
-  const thickness=size*.16, inner=size-2*thickness;
+  const thickness=size*.13, radius=(size-thickness)/2-2, circumference=2*Math.PI*radius;
   const total=slices.reduce((n,s)=>n+s.amount,0);
   let running=0;
-  const stops=slices.map(s=>{running+=s.amount/total;return {...s,end:running};});
-  const segments=180;
   return <View style={{width:size,height:size,alignItems:'center',justifyContent:'center'}}>
-    <View style={{position:'absolute',width:size,height:size,borderRadius:size/2,backgroundColor:'#a6b5b0',overflow:'hidden'}}>
-      {total>0 && Array.from({length:segments},(_,i)=>{
-        const fraction=(i+.5)/segments;
-        const slice=stops.find(s=>fraction<=s.end) ?? stops[stops.length-1];
-        return <View key={i} style={{position:'absolute',width:size,height:size,transform:[{rotate:`${i*360/segments}deg`}]}}>
-          <View style={{position:'absolute',top:0,left:size/2-size*.012,width:size*.024,height:thickness+2,backgroundColor:slice.color}} />
-        </View>;
-      })}
-      {total>0 && stops.slice(0,-1).map((s,i)=><View key={`boundary${i}`} style={{position:'absolute',width:size,height:size,
-        transform:[{rotate:`${s.end*360}deg`}]}}>
-        <View style={{position:'absolute',top:0,left:size/2-1,width:2,height:thickness+2,backgroundColor:colors.card}} />
-      </View>)}
-    </View>
-    <View style={{width:inner,height:inner,borderRadius:inner/2,backgroundColor:colors.card,alignItems:'center',justifyContent:'center'}}>
-      <View style={{position:'absolute',width:inner*.92,height:inner*.92,borderRadius:inner/2,borderWidth:3,borderStyle:'dashed',borderColor:colors.line}} />
-      <Label style={{fontSize:total>0?size*.12:size*.077,fontWeight:'700',textAlign:'center',width:'76%',color:'#fafbf5'}}>{center}</Label>
+    <Svg width={size} height={size} style={{position:'absolute'}}>
+      <Circle cx={size/2} cy={size/2} r={radius} stroke={colors.line} strokeWidth={thickness} fill="none"/>
+      <G rotation="-90" origin={`${size/2}, ${size/2}`}>
+        {total>0 && slices.map((s,i)=>{
+          const length=s.amount/total*circumference, offset=running;running+=length;
+          const gap=slices.length>1?3:0;
+          return <Circle key={i} cx={size/2} cy={size/2} r={radius} fill="none" stroke={s.color}
+            strokeWidth={thickness} strokeDasharray={`${Math.max(0,length-gap)} ${circumference-Math.max(0,length-gap)}`} strokeDashoffset={-offset}/>;
+        })}
+      </G>
+    </Svg>
+    <View style={{width:size*.7,height:size*.7,alignItems:'center',justifyContent:'center'}}>
+      <Label style={{fontSize:total>0?size*.12:size*.077,fontWeight:'700',textAlign:'center',width:'76%',color:colors.text}}>{center}</Label>
     </View>
   </View>;
 }
+

@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {Alert,ScrollView,Switch,View,useWindowDimensions} from 'react-native';
+import {ScrollView,Switch,View,useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useSQLiteContext} from 'expo-sqlite';
 import {router,useFocusEffect} from 'expo-router';
@@ -10,12 +10,14 @@ import {Field} from '../components/MovementForm';
 import {AccountForm,CategoryBadge} from '../components/Management';
 import {OutlineIcon} from '../components/OutlineIcon';
 import {AppDrawer} from '../components/AppNavigation';
+import {useTheme} from '../components/Theme';
 
-type Panel = 'accounts'|'history'|'date'|'accountForm'|null;
+type Panel = 'accounts'|'date'|'accountForm'|null;
 type Data = Awaited<ReturnType<typeof readData>>;
 const empty:Data={accounts:[],categories:[],movements:[],hideBalance:false,selectedAccount:1,profileName:'Mi perfil'};
 
 export default function Home() {
+  useTheme();
   const db=useSQLiteContext(), {width}=useWindowDimensions(), insets=useSafeAreaInsets();
   const [data,setData]=useState<Data>(empty);
   const [loadError,setLoadError]=useState('');
@@ -32,9 +34,6 @@ export default function Home() {
   const [panel,setPanel]=useState<Panel>(null);
   const [drawer,setDrawer]=useState(false);
   const [editAccount,setEditAccount]=useState<Account|undefined>();
-  const [historyCategory,setHistoryCategory]=useState<number|null>(null);
-  const [historyRange,setHistoryRange]=useState(false);
-  const [historyKind,setHistoryKind]=useState<Kind|null>(null);
   const refresh=useCallback(async()=>{
     try {const next=await readData(db);setData(next);setAccountId(next.selectedAccount);setLoadError('');}
     catch {setLoadError('No se pudieron leer los datos locales.');}
@@ -64,7 +63,8 @@ export default function Home() {
     router.push({pathname:'/transaction',params:{kind:k,...(m?{id:String(m.id)}:{})}});
   }
   function openHistory(category:number|null=null, limited=false, k:Kind|null=null) {
-    setHistoryCategory(category);setHistoryRange(limited);setHistoryKind(k);setPanel('history');
+    router.push({pathname:'/history',params:{account:accountId===null?'total':String(accountId),
+      ...(category===null?{}:{category:String(category)}),...(k?{kind:k}:{}),...(limited?{start,end}:{})}});
   }
   function openDate() {setDateDraft(period==='Período'?custom[0]:date);setEndDraft(custom[1]);setDateError('');setPanel('date');}
   function selectPeriod(p:Period) {setPeriod(p);if(p==='Período') {setDateDraft(custom[0]);setEndDraft(custom[1]);setDateError('');setPanel('date');}}
@@ -77,25 +77,12 @@ export default function Home() {
       setAccountId(draftAccount);await refresh();setPanel(null);
     } catch {setLoadError('No se pudo guardar la preferencia.');}
   }
-  function remove(m:Movement) {
-    Alert.alert('Eliminar movimiento','Esta acción elimina el registro de la base de datos.',[
-      {text:'Cancelar',style:'cancel'},
-      {text:'Eliminar',style:'destructive',onPress:()=>{void (async()=>{
-        try {await db.runAsync('DELETE FROM movements WHERE id=?',m.id);await refresh();}
-        catch {setLoadError('No se pudo eliminar el movimiento.');}
-      })();}},
-    ]);
-  }
   function applyDate() {
     if(!validDate(dateDraft) || (period==='Período' && (!validDate(endDraft)||endDraft<dateDraft))) {
       setDateError('Ingresa fechas válidas en formato AAAA-MM-DD.');return;
     }
     setDate(dateDraft);if(period==='Período') setCustom([dateDraft,endDraft]);setPanel(null);
   }
-  const history=data.movements.filter(m=>inAccount(m) &&
-    (historyCategory===null||m.category_id===historyCategory) &&
-    (!historyKind||m.kind===historyKind) &&
-    (!historyRange||(m.occurred.slice(0,10)>=start&&m.occurred.slice(0,10)<=end)));
   return <View style={{flex:1,backgroundColor:colors.bg,paddingTop:insets.top,paddingBottom:insets.bottom}}>
     <View style={{position:'absolute',top:0,left:0,right:0,height:insets.top+127,backgroundColor:colors.header,borderBottomLeftRadius:32,borderBottomRightRadius:32}} />
     <ScrollView contentContainerStyle={{paddingBottom:24}} showsVerticalScrollIndicator={false}>
@@ -103,13 +90,13 @@ export default function Home() {
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
           <Action label="Abrir menú" onPress={()=>setDrawer(true)} style={{padding:4}}><Glyph name="menu" size={19}/></Action>
           <Action onPress={openAccounts} style={{flexDirection:'row',alignItems:'center',gap:6}}>
-            <Glyph name="wallet" size={22}/><Label style={{fontSize:18,fontWeight:'700',color:'#fafbf5'}}>{selected?.name??(accountId===null?'Total':'Billetera')}</Label>
+            <Glyph name="wallet" size={22}/><Label style={{fontSize:18,fontWeight:'700',color:colors.text}}>{selected?.name??(accountId===null?'Total':'Billetera')}</Label>
             <Glyph name="down" size={14}/>
           </Action>
           <Action onPress={()=>openHistory()} style={{padding:4}}><Glyph name="receipt" size={21}/></Action>
         </View>
         <View style={{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:6,marginTop:2}}>
-          <Label style={{fontSize:26,fontWeight:'700',color:'#fafbf5'}}>{data.hideBalance?'••••':shownBalance}</Label>
+          <Label style={{fontSize:30,fontWeight:'700',color:colors.text}}>{data.hideBalance?'••••':shownBalance}</Label>
           {selected && <Action onPress={()=>{setEditAccount(selected);setPanel('accountForm');}} style={{padding:2}}><Glyph name="edit" size={19} color="#91a99b"/></Action>}
         </View>
         {accountId===null && usdTotal!==0 && !data.hideBalance && <Label style={{textAlign:'center',color:colors.muted}}>{money(usdTotal,'USD')}</Label>}
@@ -121,7 +108,7 @@ export default function Home() {
           </Action>)}
         </View>
       </View>
-      <View style={{marginHorizontal:16,backgroundColor:colors.card,borderRadius:20,paddingHorizontal:12,paddingTop:14,paddingBottom:14}}>
+      <View style={{marginHorizontal:16,backgroundColor:colors.card,borderRadius:24,borderWidth:1,borderColor:colors.line,paddingHorizontal:16,paddingTop:14,paddingBottom:14}}>
         <View style={{flexDirection:'row',justifyContent:'space-around'}}>
           {periods.map(p=><Action key={p} onPress={()=>selectPeriod(p)} style={{alignItems:'center',paddingVertical:5}}>
             <Label style={{fontSize:width<370?14:16,fontWeight:'700',color:period===p?colors.accent:colors.muted}}>{p}</Label>
@@ -148,7 +135,7 @@ export default function Home() {
         </View>
       </View>
       {groups.map(g=><Action key={g.id} onPress={()=>openHistory(g.id,true,kind)}
-        style={{marginHorizontal:16,marginTop:8,backgroundColor:colors.card,borderRadius:11,padding:10,minHeight:56,flexDirection:'row',alignItems:'center',gap:9}}>
+        style={{marginHorizontal:16,marginTop:8,backgroundColor:colors.card,borderRadius:14,borderLeftWidth:4,borderLeftColor:g.color,padding:10,minHeight:56,flexDirection:'row',alignItems:'center',gap:9}}>
         <CategoryBadge category={g}/>
         <Label style={{flex:1,fontSize:17,fontWeight:'700'}}>{g.name}</Label>
         <Label style={{color:colors.muted,fontSize:15}}>{Math.round(g.amount/total*100)}%</Label>
@@ -172,6 +159,7 @@ export default function Home() {
         <View><Label style={{fontSize:21,fontWeight:'700'}}>{a?.name??'Total'}</Label>
           <Label style={{color:colors.muted}}>{a?money(balance(a,data.movements),a.currency):money(nioTotal)+(usdTotal?' · '+money(usdTotal,'USD'):'')}</Label></View>
       </Action>)}
+      <TextAction title="Gestionar cuentas" onPress={()=>{setPanel(null);router.push('/accounts');}}/>
       <View style={ui.buttonRow}><TextAction title="Cancelar" onPress={()=>setPanel(null)}/><TextAction title="Seleccionar" onPress={saveAccountSelection}/></View>
     </Sheet>}
     <AppDrawer visible={drawer} onClose={()=>setDrawer(false)} data={data}/>
@@ -181,27 +169,6 @@ export default function Home() {
       {period==='Período' && <Field label="Hasta (AAAA-MM-DD)" value={endDraft} onChange={setEndDraft}/>}
       {!!dateError && <Label style={{color:'#ff9990'}}>{dateError}</Label>}
       <View style={ui.buttonRow}><TextAction title="Cancelar" onPress={()=>setPanel(null)}/><TextAction title="Aplicar" onPress={applyDate}/></View>
-    </Sheet>}
-    {panel==='history' && <Sheet visible title="Movimientos" onClose={()=>setPanel(null)}>
-      {!history.length && <Label style={{color:colors.muted,paddingVertical:16}}>No hay movimientos para esta selección.</Label>}
-      {history.map(m=>{
-        const cat=data.categories.find(c=>c.id===m.category_id);
-        const acc=data.accounts.find(a=>a.id===m.account_id);
-        const incoming=data.accounts.find(a=>a.id===m.incoming_id);
-        return <View key={m.id} style={{backgroundColor:colors.card,borderRadius:10,padding:12,marginBottom:8}}>
-          <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-            {cat && <CategoryBadge category={cat}/>}
-            <View style={{flex:1}}><Label style={{fontWeight:'700'}}>{cat?.name??'Transferencia'}</Label>
-              <Label style={{fontSize:12,color:colors.muted}}>{m.occurred.slice(0,10)} · {m.occurred.slice(11,16)} · {acc?.name}{incoming?' → '+incoming.name:''}</Label></View>
-            <Label>{m.kind==='income'?'+':'−'}{money(m.account_amount,acc?.currency)}</Label>
-          </View>
-          {!!m.comment && <Label style={{fontSize:13,color:colors.muted,marginTop:6}}>{m.comment}</Label>}
-          {!!m.tags && <Label style={{fontSize:13,color:colors.muted}}>{m.tags}</Label>}
-          <View style={{flexDirection:'row',justifyContent:'flex-end'}}><TextAction title="Editar" onPress={()=>openForm(m.kind,m)}/>
-            <TextAction title="Eliminar" onPress={()=>remove(m)}/></View>
-        </View>;
-      })}
-      <TextAction title="Nuevo movimiento" onPress={()=>openForm(kind)}/>
     </Sheet>}
   </View>;
 }

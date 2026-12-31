@@ -7,7 +7,10 @@ import {useLedger} from '../data/useLedger';
 import {PageHeader,RoundAdd} from '../components/AppNavigation';
 import {Label,Sheet,TextAction,colors,ui} from '../components/UI';
 
+import {useTheme} from '../components/Theme';
+
 export default function Transfers() {
+  useTheme();
   const {db,data,error,refresh}=useLedger(), insets=useSafeAreaInsets();
   const [removing,setRemoving]=useState<Movement|null>(null);
   const [failure,setFailure]=useState('');

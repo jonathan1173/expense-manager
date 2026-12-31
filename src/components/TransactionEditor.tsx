@@ -7,13 +7,14 @@ import {shiftDate,validDate} from '../data/periods';
 import {Action,Glyph,Label,colors} from './UI';
 import {Choice,Field} from './MovementForm';
 import {CategoryBadge} from './Management';
+import {ArrowLeft,Calculator,CalendarDays} from 'lucide-react-native';
 
 const preferred={
   expense:['Compras','Ocio','Transporte','Alimentación','Ropa','Educación','Comunicación'],
   income:['Regalo','Ahorro','Préstamo','Negocio','Cobro','Otros'],
 };
 function Section({children}: {children:string}) {
-  return <Label style={{color:'#a5a68e',fontSize:16,fontWeight:'700',marginBottom:7}}>{children}</Label>;
+  return <Label style={{color:colors.muted,fontSize:16,fontWeight:'700',marginBottom:7}}>{children}</Label>;
 }
 export function TransactionEditor({kind:initialKind,initial,initialPhotos,accounts,categories,accountId,lastDate,onClose,onSave}: {
   kind:Kind;initial?:Movement;initialPhotos:string[];accounts:Account[];categories:Category[];accountId:number|null;
@@ -103,8 +104,8 @@ export function TransactionEditor({kind:initialKind,initial,initialPhotos,accoun
     <View style={{flex:1,width:'100%',maxWidth:480,alignSelf:'center'}}>
     <View style={{backgroundColor:colors.header,paddingTop:insets.top+5,borderBottomLeftRadius:35,borderBottomRightRadius:35}}>
       <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:18,gap:28,paddingBottom:13}}>
-        <Action onPress={onClose} style={{padding:5}}><Label style={{fontSize:29}}>←</Label></Action>
-        <Label style={{fontSize:20,fontWeight:'700',color:'#fafbf5'}}>{initial?'Editar movimiento':'Agregar movimiento'}</Label>
+        <Action label="Volver" onPress={onClose} style={{padding:5}}><ArrowLeft size={24} color={colors.text}/></Action>
+        <Label style={{fontSize:20,fontWeight:'700',color:colors.text}}>{initial?'Editar movimiento':'Agregar movimiento'}</Label>
       </View>
       <View style={{flexDirection:'row',paddingHorizontal:16}}>
         {(['expense','income',...(kind==='transfer'?['transfer' as const]:[])] as Kind[]).map(k=>
@@ -121,7 +122,7 @@ export function TransactionEditor({kind:initialKind,initial,initialPhotos,accoun
           style={{color:colors.text,fontSize:30,fontWeight:'700',textAlign:'center',width:'40%',borderBottomWidth:2,borderColor:'#686b52',paddingVertical:4}}/>
         <Action disabled={kind==='transfer'} onPress={()=>{setCurrency(c=>c==='NIO'?'USD':'NIO');setAmount('');}} style={{padding:7}}>
           <Label style={{fontSize:25,color:colors.accent,fontWeight:'700'}}>{txCurrency}</Label></Action>
-        <Action onPress={()=>toggle('calculator')} style={{padding:7}}><Label style={{fontSize:23,color:colors.muted}}>▦</Label></Action>
+        <Action label="Calculadora" onPress={()=>toggle('calculator')} style={{padding:7}}><Calculator size={23} color={colors.muted}/></Action>
       </View>
       {expanded==='calculator' && <View style={{flexDirection:'row',flexWrap:'wrap',gap:5,marginBottom:16}}>
         {['7','8','9','÷','4','5','6','×','1','2','3','−','0','.','C','+','='].map(key=>
@@ -162,7 +163,7 @@ export function TransactionEditor({kind:initialKind,initial,initialPhotos,accoun
             <Label style={{fontSize:15,fontWeight:'700'}}>{Number(d.slice(5,7))}/{Number(d.slice(8,10))}</Label>
             <Label style={{fontSize:13,color:date===d?colors.text:colors.muted}}>{label}</Label>
           </Action>)}
-        <Action onPress={()=>toggle('date')} style={{padding:8}}><Label style={{color:colors.accent,fontSize:24}}>▦</Label></Action>
+        <Action label="Elegir fecha" onPress={()=>toggle('date')} style={{padding:8}}><CalendarDays size={24} color={colors.accent}/></Action>
       </View>
       {expanded==='date' && <View><Field label="Fecha (AAAA-MM-DD)" value={date} onChange={setDate}/>
         <Field label="Hora (HH:MM)" value={time} onChange={setTime}/></View>}
@@ -189,7 +190,7 @@ export function TransactionEditor({kind:initialKind,initial,initialPhotos,accoun
     </ScrollView>
     <View style={{paddingBottom:insets.bottom+10,paddingTop:8,alignItems:'center',backgroundColor:colors.bg}}>
       <Action disabled={busy||!canSubmit} onPress={submit} style={{backgroundColor:colors.yellow,borderRadius:30,width:'62%',alignItems:'center',paddingVertical:13}}>
-        <Label style={{color:colors.bg,fontSize:18,fontWeight:'700'}}>{initial?'Guardar':'Agregar'}</Label></Action>
+        <Label style={{color:'#123b30',fontSize:18,fontWeight:'700'}}>{initial?'Guardar':'Agregar'}</Label></Action>
     </View>
     </View>
   </KeyboardAvoidingView>;

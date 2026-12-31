@@ -6,7 +6,10 @@ import {AppDrawer,PageHeader,RoundAdd} from '../components/AppNavigation';
 import {CategoryBadge,CategoryForm} from '../components/Management';
 import {Action,Label,colors} from '../components/UI';
 
+import {useTheme} from '../components/Theme';
+
 export default function Categories() {
+  useTheme();
   const {db,data,error,refresh}=useLedger(), insets=useSafeAreaInsets();
   const [drawer,setDrawer]=useState(false), [adding,setAdding]=useState(false);
   const [kind,setKind]=useState<'expense'|'income'>('expense');

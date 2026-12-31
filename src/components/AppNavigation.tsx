@@ -3,6 +3,7 @@ import {router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Account,Movement,balance,money} from '../data/database';
 import {Action,Glyph,Label,colors} from './UI';
+import {House,Wallet,Tags,Settings,FileSpreadsheet,ChartPie,ArrowLeftRight,ArrowLeft,Plus} from 'lucide-react-native';
 
 type Ledger={accounts:Account[];movements:Movement[];hideBalance:boolean;profileName:string};
 export function totalBalances(accounts:Account[],movements:Movement[]) {
@@ -11,12 +12,13 @@ export function totalBalances(accounts:Account[],movements:Movement[]) {
   return money(nio)+(usd?' · '+money(usd,'USD'):'');
 }
 const links=[
-  {name:'Inicio',icon:'◉',path:'/'},
-  {name:'Cuentas',icon:'♙',path:'/accounts'},
-  {name:'Gráficos',icon:'▥',path:'/charts'},
-  {name:'Transferencias',icon:'⇄',path:'/transfers'},
-  {name:'Categorías',icon:'▤',path:'/categories'},
-  {name:'Configuración',icon:'⚙',path:'/settings'},
+  {name:'Inicio',icon:House,path:'/'},
+  {name:'Cuentas',icon:Wallet,path:'/accounts'},
+  {name:'Gráficos',icon:ChartPie,path:'/charts'},
+  {name:'Transferencias',icon:ArrowLeftRight,path:'/transfers'},
+  {name:'Categorías',icon:Tags,path:'/categories'},
+  {name:'Importar y exportar',icon:FileSpreadsheet,path:'/backup'},
+  {name:'Configuración',icon:Settings,path:'/settings'},
 ] as const;
 export function AppDrawer({visible,onClose,data}: {visible:boolean;onClose:()=>void;data:Ledger}) {
   const insets=useSafeAreaInsets(), {width}=useWindowDimensions();
@@ -37,7 +39,7 @@ export function AppDrawer({visible,onClose,data}: {visible:boolean;onClose:()=>v
         </View>
         <ScrollView contentContainerStyle={{paddingTop:12}}>
           {links.map(l=><Action key={l.path} onPress={()=>go(l.path)} style={{flexDirection:'row',alignItems:'center',gap:17,paddingHorizontal:18,paddingVertical:13}}>
-            <Label style={{fontSize:24,width:28,textAlign:'center',fontWeight:'400'}}>{l.icon}</Label>
+            <l.icon size={22} color={colors.muted} strokeWidth={1.8}/>
             <Label style={{fontSize:18,fontWeight:'700'}}>{l.name}</Label>
           </Action>)}
         </ScrollView>
@@ -52,15 +54,15 @@ export function PageHeader({title,onMenu,onBack}: {title:string;onMenu?:()=>void
     borderBottomLeftRadius:30,borderBottomRightRadius:30,flexDirection:'row',alignItems:'center'}}>
     <View style={{width:38,alignItems:'flex-start'}}>
       <Action label={onMenu?'Abrir menú':'Volver'} onPress={onMenu??onBack??(()=>router.back())} style={{padding:4}}>
-        {onMenu?<Glyph name="menu" size={22}/>:<Label style={{fontSize:28}}>←</Label>}
+        {onMenu?<Glyph name="menu" size={22}/>:<ArrowLeft size={22} color={colors.text}/>}
       </Action>
     </View>
-    <Label style={{flex:1,textAlign:'center',fontSize:21,fontWeight:'700',color:'#fafbf5'}}>{title}</Label>
+    <Label style={{flex:1,textAlign:'center',fontSize:21,fontWeight:'700',color:colors.text}}>{title}</Label>
     <View style={{width:38}}/>
   </View>;
 }
 export function RoundAdd({onPress,label='Añadir'}: {onPress:()=>void;label?:string}) {
   return <Action label={label} onPress={onPress} style={{alignSelf:'center',width:54,height:54,borderRadius:27,backgroundColor:colors.yellow,alignItems:'center',justifyContent:'center',marginVertical:14}}>
-    <Label style={{fontSize:31,color:colors.bg,fontWeight:'400'}}>＋</Label>
+    <Plus size={26} color="#123b30"/>
   </Action>;
 }

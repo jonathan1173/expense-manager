@@ -7,7 +7,10 @@ import {TransactionEditor} from '../components/TransactionEditor';
 import {TransferEditor} from '../components/TransferEditor';
 import {Label,TextAction,colors} from '../components/UI';
 
+import {useTheme} from '../components/Theme';
+
 export default function Transaction() {
+  useTheme();
   const db=useSQLiteContext();
   const params=useLocalSearchParams<{kind?:string;id?:string}>();
   const [state,setState]=useState<{data:Awaited<ReturnType<typeof readData>>;initial?:Movement;photos:string[]}|null>(null);

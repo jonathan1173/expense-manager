@@ -5,9 +5,11 @@ import {saveSettings} from '../data/database';
 import {AppDrawer,PageHeader} from '../components/AppNavigation';
 import {Choice,Field} from '../components/MovementForm';
 import {Action,Label,colors} from '../components/UI';
+import {useTheme,ThemeMode} from '../components/Theme';
 
 export default function Settings() {
   const {db,data,error,refresh}=useLedger();
+  const theme=useTheme();
   const [drawer,setDrawer]=useState(false);
   const [changes,setChanges]=useState<{name:string;hidden:boolean;account:number|null}|null>(null);
   const draft=changes??{name:data?.profileName??'',hidden:data?.hideBalance??false,account:data?.selectedAccount??null};
@@ -23,6 +25,14 @@ export default function Settings() {
     <PageHeader title="Configuración" onMenu={()=>setDrawer(true)}/>
     {data && <>
       <ScrollView contentContainerStyle={{padding:16,width:'100%',maxWidth:600,alignSelf:'center'}}>
+        <Label style={{fontSize:20,fontWeight:'700',marginVertical:12}}>Apariencia</Label>
+        <View style={{flexDirection:'row',gap:8}}>
+          {([['system','Sistema'],['light','Claro'],['dark','Oscuro']] as [ThemeMode,string][]).map(([mode,title])=>
+            <Action key={mode} onPress={()=>{void theme.change(mode).catch(()=>setMessage('No se pudo guardar el tema.'));}}
+              style={{flex:1,padding:12,borderRadius:12,alignItems:'center',backgroundColor:colors.card,borderWidth:1,borderColor:theme.mode===mode?colors.accent:colors.line}}>
+              <Label style={{color:theme.mode===mode?colors.accent:colors.text}}>{title}</Label>
+            </Action>)}
+        </View>
         <Label style={{fontSize:20,fontWeight:'700',marginVertical:12}}>Perfil</Label>
         <Field label="Nombre visible" value={draft.name} onChange={name=>setChanges({...draft,name})}/>
         <Label style={{fontSize:20,fontWeight:'700',marginVertical:12}}>Pantalla de inicio</Label>
@@ -32,7 +42,7 @@ export default function Settings() {
         <Label style={{color:colors.muted,marginTop:18}}>Cuenta predeterminada</Label>
         <Choice items={[{id:0,name:'Total'},...data.accounts]} selected={draft.account??0} onSelect={id=>setChanges({...draft,account:id===0?null:id})}/>
         <Action onPress={save} style={{backgroundColor:colors.yellow,borderRadius:22,padding:12,alignItems:'center',marginTop:15}}>
-          <Label style={{color:colors.bg,fontWeight:'700'}}>Guardar cambios</Label></Action>
+          <Label style={{color:'#123b30',fontWeight:'700'}}>Guardar cambios</Label></Action>
         {!!message && <Label style={{marginTop:12,color:colors.accent}}>{message}</Label>}
       </ScrollView>
       <AppDrawer visible={drawer} onClose={()=>setDrawer(false)} data={data}/>

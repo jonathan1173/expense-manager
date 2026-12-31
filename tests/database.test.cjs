@@ -9,6 +9,7 @@ require.extensions['.ts']=(module,file)=>{
 };
 const {migrate,saveMovement,saveMovementWithPhotos,saveSettings,readPhotos,readData,balance,cents}=require('../src/data/database.ts');
 const {rangeFor,shiftDate,validDate}=require('../src/data/periods.ts');
+const {exportWorkbook,importWorkbook}=require('../src/data/ledgerWorkbook.ts');
 function adapter() {
   const sqlite=new DatabaseSync(':memory:');
   const db={
@@ -92,4 +93,71 @@ test('cross-currency transfers and settings persist',async()=>{
     assert.equal(data.selectedAccount,usd.id);
     assert.equal(data.hideBalance,true);
   } finally {sqlite.close();}
+});
+
+test('Excel round trip preserves balances and skips existing movements',async()=>{
+  const source=adapter(), target=adapter();
+  try {
+    await migrate(source.db);await migrate(target.db);
+    await source.db.runAsync('UPDATE accounts SET opening=? WHERE id=?',50000,1);
+    await target.db.runAsync('UPDATE accounts SET opening=? WHERE id=?',50000,1);
+    const data=await readData(source.db);
+    await saveMovement(source.db,{kind:'expense',account_id:1,incoming_id:null,category_id:data.categories[0].id,
+      occurred:'2026-12-30T12:00:00',account_amount:1250,incoming_amount:null,default_amount:1250,
+      transaction_amount:1250,transaction_currency:'NIO',tags:'',comment:'Prueba'});
+    const workbook=await exportWorkbook(source.db);
+    const xlsx=require('xlsx'), book=xlsx.read(workbook,{type:'base64'});
+    assert.deepEqual(book.SheetNames,['Expenses','Income','Transfers']);
+    const rows=xlsx.utils.sheet_to_json(book.Sheets.Expenses,{header:1});
+    assert.match(rows[0][0],/expenses list for the period/);
+    assert.equal(rows[1][0],'Date and time');
+    assert.equal(rows[1][3],'Amount in default currency');
+    assert.equal(typeof rows[2][0],'number');
+    assert.equal(await importWorkbook(target.db,workbook),1);
+    assert.equal(await importWorkbook(target.db,workbook),0);
+    const restored=await readData(target.db);
+    assert.equal(balance(restored.accounts[0],restored.movements),48750);
+  } finally {source.sqlite.close();target.sqlite.close();}
+});
+
+test('Excel imports expenses without an account name into the selected account',async()=>{
+  const {db,sqlite}=adapter();
+  try {
+    await migrate(db);
+    await saveSettings(db,{selected_account:'2'});
+    const xlsx=require('xlsx'), book=xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(book,xlsx.utils.json_to_sheet([
+      {Date:'2026-12-30',Category:'Alimentación',Amount:25,Currency:'NIO'}
+    ]),'Expenses');
+    const file=xlsx.write(book,{type:'base64',bookType:'xlsx'});
+    assert.equal(await importWorkbook(db,file),1);
+    const data=await readData(db);
+    assert.equal(data.movements[0].account_id,2);
+    assert.equal(balance(data.accounts.find(a=>a.id===2),data.movements),-2500);
+  } finally {sqlite.close();}
+});
+
+test('reference Excel imports all rows and can be reimported', {skip:!process.env.REFERENCE_XLSX},async()=>{
+  const {db,sqlite}=adapter(), target=adapter();
+  try {
+    const xlsx=require('xlsx'), book=xlsx.readFile(process.env.REFERENCE_XLSX);
+    const expected=['Expenses','Income','Transfers'].reduce((n,s)=>
+      n+xlsx.utils.sheet_to_json(book.Sheets[s],{range:1}).length,0);
+    await migrate(db);
+    const input=fs.readFileSync(process.env.REFERENCE_XLSX).toString('base64');
+    assert.equal(await importWorkbook(db,input),expected);
+    assert.equal(await importWorkbook(db,input),0);
+    assert.equal((await readData(db)).movements.length,expected);
+    const output=await exportWorkbook(db);
+    const exported=xlsx.read(output,{type:'base64'});
+    assert.deepEqual(exported.SheetNames,['Expenses','Income','Transfers']);
+    await migrate(target.db);
+    assert.equal(await importWorkbook(target.db,output),expected);
+    const before=await readData(db), after=await readData(target.db);
+    for(const a of before.accounts) {
+      const restored=after.accounts.find(b=>b.name===a.name&&b.currency===a.currency);
+      assert.ok(restored);
+      assert.equal(balance(restored,after.movements),balance(a,before.movements));
+    }
+  } finally {sqlite.close();target.sqlite.close();}
 });

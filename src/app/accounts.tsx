@@ -8,8 +8,12 @@ import {AppDrawer,PageHeader,RoundAdd} from '../components/AppNavigation';
 import {AccountForm} from '../components/Management';
 import {OutlineIcon} from '../components/OutlineIcon';
 import {Action,Glyph,Label,colors} from '../components/UI';
+import {ArrowLeftRight,Clock,FileSpreadsheet} from 'lucide-react-native';
+
+import {useTheme} from '../components/Theme';
 
 export default function Accounts() {
+  useTheme();
   const {db,data,error,refresh}=useLedger(), insets=useSafeAreaInsets();
   const [drawer,setDrawer]=useState(false);
   const [editing,setEditing]=useState<Account|true|null>(null);
@@ -26,16 +30,16 @@ export default function Accounts() {
           </View>
           <View style={{flexDirection:'row',justifyContent:'space-around',marginBottom:22}}>
             {[
-              {title:'Historial de transferencias',icon:'◷',open:()=>router.push('/transfers')},
-              {title:'Nueva transferencia',icon:'⇄',open:()=>router.push({pathname:'/transaction',params:{kind:'transfer'}})},
+              {title:'Transferencias',icon:Clock,open:()=>router.push('/transfers')},
+              {title:'Nueva transferencia',icon:ArrowLeftRight,open:()=>router.push({pathname:'/transaction',params:{kind:'transfer'}})},
             ].map(item=><Action key={item.title} onPress={item.open} style={{flex:1,alignItems:'center',gap:6,padding:5}}>
-              <View style={{width:48,height:48,borderRadius:15,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center'}}>
-                <Label style={{fontSize:27,color:'#fafbf5'}}>{item.icon}</Label></View>
+              <View style={{width:48,height:48,borderRadius:15,backgroundColor:colors.card,borderWidth:1,borderColor:colors.line,alignItems:'center',justifyContent:'center'}}>
+                <item.icon size={24} color={colors.accent}/></View>
               <Label style={{fontSize:14,textAlign:'center',fontWeight:'700'}}>{item.title}</Label>
             </Action>)}
           </View>
           {data.accounts.map(a=><Action key={a.id} onPress={()=>setEditing(a)} style={{flexDirection:'row',alignItems:'center',gap:12,
-            backgroundColor:colors.card,borderRadius:11,padding:12,marginBottom:8}}>
+            backgroundColor:colors.card,borderRadius:16,borderWidth:1,borderColor:colors.line,padding:14,marginBottom:10}}>
             <View style={{width:38,height:38,borderRadius:19,backgroundColor:a.color,alignItems:'center',justifyContent:'center'}}>
               {a.name==='Banpro'?<OutlineIcon icon="bank" size={23}/>:a.name==='Lafice'?<OutlineIcon icon="card" size={23}/>:
                 <Glyph name="wallet" size={23} color="#fff"/>}

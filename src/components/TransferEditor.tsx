@@ -5,6 +5,7 @@ import {Account,Movement,MovementInput,cents,localDate,localTime} from '../data/
 import {validDate} from '../data/periods';
 import {Action,Label,colors} from './UI';
 import {Field} from './MovementForm';
+import {ArrowLeft,Calculator} from 'lucide-react-native';
 
 export function TransferEditor({accounts,initial,photos,onClose,onSave}: {
   accounts:Account[];initial?:Movement;photos:string[];onClose:()=>void;
@@ -48,8 +49,8 @@ export function TransferEditor({accounts,initial,photos,onClose,onSave}: {
   return <KeyboardAvoidingView style={{flex:1,backgroundColor:colors.bg}} behavior={Platform.OS==='ios'?'padding':undefined}>
     <View style={{width:'100%',maxWidth:480,alignSelf:'center',flex:1}}>
       <View style={{backgroundColor:colors.header,paddingTop:insets.top+8,paddingBottom:13,paddingHorizontal:16,flexDirection:'row',alignItems:'center',gap:28}}>
-        <Action onPress={onClose}><Label style={{fontSize:28}}>←</Label></Action>
-        <Label style={{fontSize:21,fontWeight:'700',color:'#fafbf5'}}>{initial?'Editar transferencia':'Crear transferencia'}</Label>
+        <Action label="Volver" onPress={onClose}><ArrowLeft size={24} color={colors.text}/></Action>
+        <Label style={{fontSize:21,fontWeight:'700',color:colors.text}}>{initial?'Editar transferencia':'Crear transferencia'}</Label>
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,paddingTop:28}}>
         {(['from','to'] as const).map(side=>{
@@ -69,7 +70,7 @@ export function TransferEditor({accounts,initial,photos,onClose,onSave}: {
             <TextInput accessibilityLabel="Importe" value={amount} onChangeText={setAmount} placeholder="0" placeholderTextColor="#777963"
               keyboardType="decimal-pad" style={{width:'37%',fontSize:30,fontWeight:'700',textAlign:'center',color:colors.text,borderBottomWidth:2,borderColor:'#686b52'}}/>
             <Label style={{fontSize:25,fontWeight:'700'}}>{source?.currency??'NIO'}</Label>
-            <Action label="Calculadora" onPress={()=>toggle('calculator')}><Label style={{fontSize:23,color:colors.muted}}>▦</Label></Action>
+            <Action label="Calculadora" onPress={()=>toggle('calculator')}><Calculator size={23} color={colors.muted}/></Action>
           </View>
           {expanded==='calculator' && <View style={{marginTop:12}}>
             <Field label="Operación" value={expression} onChange={setExpression} placeholder="20 + 5"/>
@@ -98,7 +99,7 @@ export function TransferEditor({accounts,initial,photos,onClose,onSave}: {
       </ScrollView>
       <View style={{paddingBottom:insets.bottom+10,paddingTop:8,alignItems:'center'}}>
         <Action disabled={!ready||busy} onPress={save} style={{backgroundColor:colors.yellow,borderRadius:30,width:'62%',alignItems:'center',paddingVertical:13}}>
-          <Label style={{color:colors.bg,fontSize:18,fontWeight:'700'}}>{initial?'Guardar':'Agregar'}</Label>
+          <Label style={{color:'#123b30',fontSize:18,fontWeight:'700'}}>{initial?'Guardar':'Agregar'}</Label>
         </Action>
       </View>
     </View>
