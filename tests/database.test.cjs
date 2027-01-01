@@ -10,6 +10,8 @@ require.extensions['.ts']=(module,file)=>{
 const {migrate,saveMovement,saveMovementWithPhotos,saveSettings,readPhotos,readData,balance,cents}=require('../src/data/database.ts');
 const {rangeFor,shiftDate,validDate}=require('../src/data/periods.ts');
 const {exportWorkbook,importWorkbook}=require('../src/data/ledgerWorkbook.ts');
+const {budgetRange,parseBudgetAmount,readBudget,readBudgetPeriod,saveBudget,spentByCategory,historicalAverage}=require('../src/data/budgets.ts');
+const {readGoals,saveGoal,deleteGoal,goalProgress}=require('../src/data/goals.ts');
 function adapter() {
   const sqlite=new DatabaseSync(':memory:');
   const db={
@@ -59,6 +61,73 @@ test('date boundaries and amounts',()=>{
   assert.equal(shiftDate('2026-01-31','Mes',1),'2026-02-28');
   assert.equal(cents('12,50'),1250);
   assert.ok(Number.isNaN(cents('-1')));
+});
+
+test('weekly and monthly budgets persist independently and track actual spending',async()=>{
+  const {db,sqlite}=adapter();
+  try {
+    await migrate(db);
+    const data=await readData(db), id=data.categories.find(c=>c.kind==='expense').id;
+    const date='2026-12-31';
+    assert.deepEqual(budgetRange(date,'week'),['2026-12-28','2027-01-03']);
+    assert.deepEqual(budgetRange(date,'month'),['2026-12-01','2026-12-31']);
+    assert.equal(parseBudgetAmount('140,25'),14025);
+    assert.ok(Number.isNaN(parseBudgetAmount('-10')));
+    await saveBudget(db,'week',date,40200,{[id]:42700});
+    await saveBudget(db,'month',date,150000,{[id]:50000});
+    assert.equal((await readBudget(db,'week',date)).limits[id],42700);
+    assert.equal((await readBudget(db,'month',date)).amount,150000);
+    assert.equal(await readBudgetPeriod(db),'month');
+    assert.equal(await readBudget(db,'week','2027-01-04'),null);
+    const base={kind:'expense',account_id:1,incoming_id:null,category_id:id,account_amount:10000,
+      incoming_amount:null,default_amount:10000,transaction_amount:10000,transaction_currency:'NIO',tags:'',comment:''};
+    await saveMovement(db,{...base,occurred:'2026-12-30T12:00:00'});
+    await saveMovement(db,{...base,occurred:'2026-12-20T12:00:00'});
+    const movements=(await readData(db)).movements;
+    assert.equal(spentByCategory(movements,'2026-12-28','2027-01-03')[id],10000);
+    assert.equal(historicalAverage(movements,id,'2026-12-28','week'),2500);
+    await assert.rejects(()=>saveBudget(db,'week',date,-1,{}));
+  } finally {sqlite.close();}
+});
+
+test('category goals have independent periods and can be edited or removed',async()=>{
+  const {db,sqlite}=adapter();
+  try {
+    await migrate(db);
+    const data=await readData(db), [a,b]=data.categories.filter(c=>c.kind==='expense');
+    await saveGoal(db,{category_id:a.id,period:'month',amount:14000});
+    await saveGoal(db,{category_id:b.id,period:'week',amount:5000});
+    await assert.rejects(()=>saveGoal(db,{category_id:a.id,period:'week',amount:100}));
+    await assert.rejects(()=>saveGoal(db,{category_id:data.categories.find(c=>c.kind==='income').id,period:'week',amount:100}));
+    const base={kind:'expense',account_id:1,incoming_id:null,category_id:a.id,account_amount:1000,
+      incoming_amount:null,default_amount:1000,transaction_amount:1000,transaction_currency:'NIO',tags:'',comment:''};
+    await saveMovement(db,{...base,occurred:'2026-12-20T12:00:00'});
+    await saveMovement(db,{...base,occurred:'2026-12-30T12:00:00'});
+    await saveMovement(db,{...base,category_id:b.id,occurred:'2026-12-20T12:00:00'});
+    await saveMovement(db,{...base,category_id:b.id,occurred:'2026-12-30T12:00:00'});
+    const progress=goalProgress(await readGoals(db),(await readData(db)).movements,'2026-12-31');
+    assert.equal(progress.find(g=>g.category_id===a.id).spent,2000);
+    assert.equal(progress.find(g=>g.category_id===b.id).spent,1000);
+    await saveGoal(db,{category_id:a.id,period:'week',amount:20000},true);
+    assert.equal((await readGoals(db)).find(g=>g.category_id===a.id).period,'week');
+    await deleteGoal(db,b.id);
+    assert.equal((await readGoals(db)).length,1);
+  } finally {sqlite.close();}
+});
+
+test('legacy budget limits migrate once into category goals',async()=>{
+  const {db,sqlite}=adapter();
+  try {
+    await migrate(db);
+    const id=(await readData(db)).categories[0].id;
+    await saveBudget(db,'week','2026-12-31',50000,{[id]:10000});
+    await saveBudget(db,'month','2026-12-31',100000,{[id]:30000});
+    await db.runAsync("DELETE FROM settings WHERE key='category_goals_v1'");
+    await migrate(db);
+    assert.deepEqual((await readGoals(db)).map(g=>({...g})),[{category_id:id,period:'month',amount:30000}]);
+    await deleteGoal(db,id);await migrate(db);
+    assert.deepEqual(await readGoals(db),[]);
+  } finally {sqlite.close();}
 });
 test('photos are saved and replaced with their movement',async()=>{
   const {db,sqlite}=adapter();

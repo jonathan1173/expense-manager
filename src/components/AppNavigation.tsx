@@ -3,7 +3,7 @@ import {router} from 'expo-router';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Account,Movement,balance,money} from '../data/database';
 import {Action,Glyph,Label,colors} from './UI';
-import {House,Wallet,Tags,Settings,FileSpreadsheet,ChartPie,ArrowLeftRight,ArrowLeft,Plus} from 'lucide-react-native';
+import {House,Wallet,Tags,Settings,FileSpreadsheet,ChartPie,ArrowLeftRight,ArrowLeft,Plus,Target} from 'lucide-react-native';
 
 type Ledger={accounts:Account[];movements:Movement[];hideBalance:boolean;profileName:string};
 export function totalBalances(accounts:Account[],movements:Movement[]) {
@@ -15,7 +15,7 @@ const links=[
   {name:'Inicio',icon:House,path:'/'},
   {name:'Cuentas',icon:Wallet,path:'/accounts'},
   {name:'Gráficos',icon:ChartPie,path:'/charts'},
-  {name:'Transferencias',icon:ArrowLeftRight,path:'/transfers'},
+  {name:'Metas',icon:Target,path:'/budgets'},
   {name:'Categorías',icon:Tags,path:'/categories'},
   {name:'Importar y exportar',icon:FileSpreadsheet,path:'/backup'},
   {name:'Configuración',icon:Settings,path:'/settings'},

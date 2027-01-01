@@ -18,6 +18,8 @@ a
 - En Cuentas se pueden crear y editar cuentas, abrir el historial y registrar transferencias. Cada transferencia actualiza los saldos de origen y destino.
 - Configuración permite cambiar el nombre del perfil, ocultar los saldos y elegir la cuenta inicial.
 - Apariencia permite elegir el tema del sistema, claro u oscuro. La preferencia se guarda en SQLite.
+- **Metas**, desde el menú lateral, muestra las metas configuradas y su avance. El botón + abre una pantalla para crear una meta de gasto por categoría. Cada meta tiene su propia frecuencia semanal o mensual y un límite en córdobas. La semana comienza el lunes.
+- El lápiz abre la edición de una meta. Puedes introducir un monto, usar ajustes rápidos o aplicar el promedio de los cuatro períodos anteriores si hay historial. Inicio también muestra el gasto real frente al límite de cada meta.
 - Importar y exportar abre una pantalla propia desde Cuentas o el menú. El historial de movimientos también tiene su propia pantalla.
 - Para operaciones con monedas diferentes se solicitan los importes equivalentes. El resumen por categoría utiliza el equivalente en córdobas.
 

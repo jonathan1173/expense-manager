@@ -8,7 +8,7 @@ import {AppDrawer,PageHeader,RoundAdd} from '../components/AppNavigation';
 import {AccountForm} from '../components/Management';
 import {OutlineIcon} from '../components/OutlineIcon';
 import {Action,Glyph,Label,colors} from '../components/UI';
-import {ArrowLeftRight,Clock,FileSpreadsheet} from 'lucide-react-native';
+import {ArrowLeftRight,Clock} from 'lucide-react-native';
 
 import {useTheme} from '../components/Theme';
 

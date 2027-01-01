@@ -11,6 +11,9 @@ import {AccountForm,CategoryBadge} from '../components/Management';
 import {OutlineIcon} from '../components/OutlineIcon';
 import {AppDrawer} from '../components/AppNavigation';
 import {useTheme} from '../components/Theme';
+import {CategoryGoal,goalProgress,readGoals} from '../data/goals';
+import {BudgetProgress} from '../components/BudgetProgress';
+import {Target} from 'lucide-react-native';
 
 type Panel = 'accounts'|'date'|'accountForm'|null;
 type Data = Awaited<ReturnType<typeof readData>>;
@@ -20,6 +23,7 @@ export default function Home() {
   useTheme();
   const db=useSQLiteContext(), {width}=useWindowDimensions(), insets=useSafeAreaInsets();
   const [data,setData]=useState<Data>(empty);
+  const [goals,setGoals]=useState<CategoryGoal[]>([]);
   const [loadError,setLoadError]=useState('');
   const [accountId,setAccountId]=useState<number|null>(1);
   const [draftAccount,setDraftAccount]=useState<number|null>(1);
@@ -35,7 +39,8 @@ export default function Home() {
   const [drawer,setDrawer]=useState(false);
   const [editAccount,setEditAccount]=useState<Account|undefined>();
   const refresh=useCallback(async()=>{
-    try {const next=await readData(db);setData(next);setAccountId(next.selectedAccount);setLoadError('');}
+    try {const next=await readData(db);setData(next);setAccountId(next.selectedAccount);setLoadError('');
+      setGoals(await readGoals(db));}
     catch {setLoadError('No se pudieron leer los datos locales.');}
   },[db]);
   useEffect(()=>{let active=true;void (async()=>{
@@ -53,6 +58,7 @@ export default function Home() {
     return data.categories.filter(c=>sums.has(c.id)).map(c=>({...c,amount:sums.get(c.id)!})).sort((a,b)=>b.amount-a.amount);
   },[filtered,data.categories]);
   const total=groups.reduce((s,g)=>s+g.amount,0);
+  const progress=useMemo(()=>goalProgress(goals,data.movements),[goals,data.movements]);
   const nioTotal=data.accounts.filter(a=>a.currency==='NIO').reduce((n,a)=>n+balance(a,data.movements),0);
   const usdTotal=data.accounts.filter(a=>a.currency==='USD').reduce((n,a)=>n+balance(a,data.movements),0);
   const shownBalance=selected?money(balance(selected,data.movements),selected.currency):money(nioTotal);
@@ -134,6 +140,20 @@ export default function Home() {
           </Action>
         </View>
       </View>
+      {progress.length>0 && <View style={{marginHorizontal:16,marginTop:16,backgroundColor:colors.card,borderRadius:20,padding:14,gap:10}}>
+        <Action onPress={()=>router.push('/budgets')} style={{flexDirection:'row',alignItems:'center',gap:9}}>
+          <Target size={21} color={colors.accent}/><Label style={{flex:1,fontSize:19}}>Metas</Label>
+          <Glyph name="right" size={20} color={colors.muted}/>
+        </Action>
+        {progress.map(goal=>{
+          const c=data.categories.find(category=>category.id===goal.category_id);
+          return c?<View key={c.id} style={{gap:5}}>
+            <View style={{flexDirection:'row',alignItems:'center',gap:8}}><CategoryBadge category={c} size={26}/>
+              <Label style={{flex:1}}>{c.name}</Label><Label style={{fontSize:12,color:colors.muted}}>{goal.period==='week'?'Semanal':'Mensual'}</Label></View>
+            <BudgetProgress spent={goal.spent} limit={goal.amount} color={c.color}/>
+          </View>:null;
+        })}
+      </View>}
       {groups.map(g=><Action key={g.id} onPress={()=>openHistory(g.id,true,kind)}
         style={{marginHorizontal:16,marginTop:8,backgroundColor:colors.card,borderRadius:14,borderLeftWidth:4,borderLeftColor:g.color,padding:10,minHeight:56,flexDirection:'row',alignItems:'center',gap:9}}>
         <CategoryBadge category={g}/>

@@ -56,6 +56,23 @@ export async function migrate(db: SQLiteDatabase) {
       PRIMARY KEY(movement_id,position)
     );
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS budgets (
+      period TEXT NOT NULL CHECK(period IN ('week','month')),
+      start TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount >= 0),
+      PRIMARY KEY(period,start)
+    );
+    CREATE TABLE IF NOT EXISTS budget_limits (
+      period TEXT NOT NULL, start TEXT NOT NULL,
+      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      amount INTEGER NOT NULL CHECK(amount >= 0),
+      PRIMARY KEY(period,start,category_id),
+      FOREIGN KEY(period,start) REFERENCES budgets(period,start) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS category_goals (
+      category_id INTEGER PRIMARY KEY REFERENCES categories(id) ON DELETE CASCADE,
+      period TEXT NOT NULL CHECK(period IN ('week','month')),
+      amount INTEGER NOT NULL CHECK(amount > 0)
+    );
   `);
   const seeded = await db.getFirstAsync<{value: string}>("SELECT value FROM settings WHERE key = 'seeded'");
   if (!seeded) await db.withTransactionAsync(async () => {
@@ -81,6 +98,16 @@ export async function migrate(db: SQLiteDatabase) {
     for(const [name,kind,color,icon] of additions)
       await db.runAsync('INSERT INTO categories(name,kind,color,icon) SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name=? AND kind=?)',name,kind,color,icon,name,kind);
     await db.runAsync("INSERT INTO settings(key,value) VALUES ('categories_v2','1')");
+  });
+  const goalsMigrated=await db.getFirstAsync("SELECT value FROM settings WHERE key='category_goals_v1'");
+  if(!goalsMigrated) await db.withTransactionAsync(async()=>{
+    await db.execAsync(`INSERT OR IGNORE INTO category_goals(category_id,period,amount)
+      SELECT l.category_id,l.period,l.amount FROM budget_limits l
+      JOIN categories c ON c.id=l.category_id
+      WHERE l.amount>0 AND c.kind='expense'
+      ORDER BY CASE WHEN l.period=COALESCE((SELECT value FROM settings WHERE key='budget_period'),'week') THEN 0 ELSE 1 END,
+        l.start DESC`);
+    await db.runAsync("INSERT INTO settings(key,value) VALUES ('category_goals_v1','1')");
   });
 }
 
